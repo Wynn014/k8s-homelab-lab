@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check setup script syntax
+        run: bash -n scripts/setup-k8s-lab.sh
+      - name: Validate Kubernetes manifests
+        run: |
+          python3 -m pip install pyyaml
+          python3 - <<'PY'
+          from pathlib import Path
+          import yaml
+
+          files = sorted(Path("manifests").glob("*.yaml")) + sorted(Path("manifests").glob("*.yml"))
+          if not files:
+              raise SystemExit("No YAML files found in manifests/")
+          for path in files:
+              with path.open() as handle:
+                  docs = list(yaml.safe_load_all(handle))
+              if not docs or all(doc is None for doc in docs):
+                  raise SystemExit(f"{path} is empty")
+              print(f"ok {path}")
+          PY
